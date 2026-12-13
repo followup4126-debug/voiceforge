@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$app/env/public';
+	import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
 	import { createBrowserClient } from '@supabase/ssr';
 	import Toast, { addToast } from '$lib/components/Toast.svelte';
 	import { studioStore } from '$lib/stores/studio.svelte';
