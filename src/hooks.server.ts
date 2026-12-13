@@ -1,12 +1,17 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { env } from '$env/dynamic/public';
 import type { RequestEvent } from '@sveltejs/kit';
+
+const SUPABASE_URL = process.env.PUBLIC_SUPABASE_URL!;
+const SUPABASE_ANON_KEY = process.env.PUBLIC_SUPABASE_ANON_KEY!;
 
 export async function handle({ event, resolve }: {
 	event: RequestEvent;
-	resolve: (event: RequestEvent, opts?: { filterSerializedResponseHeaders?: (name: string) => boolean; transformPageChunk?: (input: { html: string; done: boolean }) => string | undefined }) => Promise<Response>;
+	resolve: (event: RequestEvent, opts?: {
+		filterSerializedResponseHeaders?: (name: string) => boolean;
+		transformPageChunk?: (input: { html: string; done: boolean }) => string | undefined
+	}) => Promise<Response>;
 }) {
-	event.locals.supabase = createServerClient(env.PUBLIC_SUPABASE_URL, env.PUBLIC_SUPABASE_ANON_KEY, {
+	event.locals.supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 		cookies: {
 			getAll() {
 				return event.cookies.getAll();
@@ -19,27 +24,12 @@ export async function handle({ event, resolve }: {
 		}
 	});
 
-	/**
-	 * Returns the session and user, verifying the JWT with getUser() to prevent
-	 * spoofing. Use this instead of reading session.user directly.
-	 */
 	event.locals.safeGetSession = async () => {
-		const {
-			data: { session }
-		} = await event.locals.supabase.auth.getSession();
+		const { data: { session } } = await event.locals.supabase.auth.getSession();
+		if (!session) return { session: null, user: null };
 
-		if (!session) {
-			return { session: null, user: null };
-		}
-
-		const {
-			data: { user },
-			error
-		} = await event.locals.supabase.auth.getUser();
-
-		if (error) {
-			return { session: null, user: null };
-		}
+		const { data: { user }, error } = await event.locals.supabase.auth.getUser();
+		if (error) return { session: null, user: null };
 
 		return { session, user };
 	};

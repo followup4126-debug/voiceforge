@@ -1,6 +1,8 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { env } from '$env/dynamic/private';
+
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? '';
+const GROQ_API_KEY = process.env.GROQ_API_KEY ?? '';
 
 const GEMINI_URL =
 	'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
@@ -59,7 +61,7 @@ interface TranslationResult {
 }
 
 async function callGemini(text: string): Promise<TranslationResult> {
-	const response = await fetch(`${GEMINI_URL}?key=${env.GEMINI_API_KEY}`, {
+	const response = await fetch(`${GEMINI_URL}?key=${GEMINI_API_KEY}`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({
@@ -89,7 +91,7 @@ async function callGroq(text: string): Promise<TranslationResult> {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${env.GROQ_API_KEY}`
+			Authorization: `Bearer ${GROQ_API_KEY}`
 		},
 		body: JSON.stringify({
 			model: GROQ_MODEL,

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { env } from '$env/dynamic/public';
 	import { createBrowserClient } from '@supabase/ssr';
 
-	const supabase = createBrowserClient(env.PUBLIC_SUPABASE_URL, env.PUBLIC_SUPABASE_ANON_KEY);
+	let { data } = $props();
+	const supabase = createBrowserClient(data.supabaseUrl, data.supabaseAnonKey);
 
 	type AuthMode = 'signin' | 'signup' | 'magic';
 	let mode: AuthMode = $state('signin');

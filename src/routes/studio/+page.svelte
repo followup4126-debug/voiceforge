@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { env } from '$env/dynamic/public';
 	import { createBrowserClient } from '@supabase/ssr';
 	import Toast, { addToast } from '$lib/components/Toast.svelte';
 	import { studioStore } from '$lib/stores/studio.svelte';
@@ -8,7 +7,7 @@
 
 	let { data } = $props();
 
-	const supabase = createBrowserClient(env.PUBLIC_SUPABASE_URL, env.PUBLIC_SUPABASE_ANON_KEY);
+	const supabase = createBrowserClient(data.supabaseUrl, data.supabaseAnonKey);
 
 	// Initialize store from server-loaded data
 	$effect.pre(() => {
