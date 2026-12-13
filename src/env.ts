@@ -15,16 +15,16 @@ export const variables = defineEnvVars({
 	GEMINI_API_KEY: {},
 
 	/** GroqCloud API key (fallback translator) */
-	GROQ_API_KEY: {},
+	GROQ_API_KEY: { optional: true },
 
 	/** Sonex Labs API key for voice cloning */
-	SONEX_API_KEY: {},
+	SONEX_API_KEY: { optional: true },
 
 	/** Hugging Face Space URL for Fulfulde TTS */
 	HF_FULFULDE_SPACE_URL: {},
 
 	/** HF access token (optional, for private Spaces) */
-	HF_TOKEN: {},
+	HF_TOKEN: { optional: true },
 
 	// ── Public (exposed to browser) ─────────────────────────────────
 	/** Supabase project URL */
