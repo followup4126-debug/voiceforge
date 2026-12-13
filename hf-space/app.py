@@ -21,9 +21,13 @@ logger = logging.getLogger(__name__)
 
 MODEL_ID = "facebook/mms-tts-fuv"
 
+# HF_TOKEN is required to download gated Meta models.
+# Set it as an environment variable on Render (or any host).
+HF_TOKEN = os.environ.get("HF_TOKEN") or None
+
 logger.info("Loading model and tokenizer from %s …", MODEL_ID)
-tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
-model = VitsModel.from_pretrained(MODEL_ID)
+tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, token=HF_TOKEN)
+model = VitsModel.from_pretrained(MODEL_ID, token=HF_TOKEN)
 model.eval()
 logger.info("Model loaded successfully.")
 
