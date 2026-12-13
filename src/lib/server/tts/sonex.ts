@@ -7,7 +7,7 @@
  * Check https://docs.sonex.ai for the latest API reference.
  */
 
-import { SONEX_API_KEY } from '$app/env/private';
+import { SONEX_API_KEY } from '$env/static/private';
 
 /** Base URL for the Sonex Labs API. Adjust if the endpoint changes. */
 const BASE_URL = 'https://api.sonex.ai';

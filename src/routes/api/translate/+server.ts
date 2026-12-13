@@ -1,6 +1,6 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { GEMINI_API_KEY, GROQ_API_KEY } from '$app/env/private';
+import { GEMINI_API_KEY, GROQ_API_KEY } from '$env/static/private';
 
 const GEMINI_URL =
 	'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';

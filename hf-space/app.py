@@ -112,4 +112,8 @@ iface = gr.Interface(
 )
 
 if __name__ == "__main__":
-    iface.launch()
+    import os
+    # Render.com injects PORT; HF Spaces injects its own port automatically.
+    # Binding to 0.0.0.0 is required on both platforms.
+    port = int(os.environ.get("PORT", 7860))
+    iface.launch(server_name="0.0.0.0", server_port=port)

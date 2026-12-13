@@ -10,7 +10,7 @@
  * in callGradio3() and callGradio4().
  */
 
-import { HF_FULFULDE_SPACE_URL, HF_TOKEN } from '$app/env/private';
+import { HF_FULFULDE_SPACE_URL, HF_TOKEN } from '$env/static/private';
 
 /** Gradio 3.x predict endpoint */
 const PREDICT_PATH = '/api/predict';

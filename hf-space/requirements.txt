@@ -1,5 +1,5 @@
-transformers
-torch
-scipy
-gradio
-numpy
+transformers>=4.40.0,<5
+torch>=2.2.0,<3
+scipy>=1.12.0,<2
+gradio>=4.0.0,<5
+numpy>=1.26.0,<2
