@@ -1,15 +1,18 @@
 """
 Nigerian Fulfulde TTS service using facebook/mms-tts-ful.
 
-Deployment strategy for Render.com free tier:
-- A minimal HTTP server opens on PORT within the first second (satisfies Render's port scan).
-- All heavy imports (torch, transformers, gradio) and model download happen after.
-- Once Gradio is ready it takes over the port; the bootstrap server shuts down.
+Deployment for Render.com free tier (512 MB RAM):
+- CPU-only torch (see requirements.txt) keeps the base footprint ~200 MB.
+- Bootstrap HTTP server opens the port instantly so Render's scanner is happy.
+- Model is loaded lazily on the FIRST synthesis request, not at startup,
+  so the process stabilises before the heavy download begins.
 """
 
 import logging
 import os
+import re
 import socket
+import tempfile
 import threading
 import time
 
@@ -18,40 +21,38 @@ logger = logging.getLogger(__name__)
 
 PORT = int(os.environ.get("PORT", 7860))
 
-
 # ---------------------------------------------------------------------------
 # Step 1: open a plain TCP socket immediately so Render detects the port
 # ---------------------------------------------------------------------------
 
 class BootstrapServer(threading.Thread):
-    """Tiny HTTP server that accepts connections and returns 200 OK until Gradio is ready."""
+    """Minimal HTTP server that keeps the port open until Gradio takes over."""
 
     def __init__(self, port: int):
         super().__init__(daemon=True)
         self.port = port
-        self._stop_event = threading.Event()
-        self.server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.server_socket.bind(("0.0.0.0", port))
-        self.server_socket.listen(5)
-        self.server_socket.settimeout(1.0)
+        self._stop = threading.Event()
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("0.0.0.0", port))
+        self.sock.listen(5)
+        self.sock.settimeout(1.0)
         logger.info("Bootstrap server bound to port %d", port)
 
     def run(self):
-        body = b"VoiceForge TTS warming up - please wait"
-        response = (
-            b"HTTP/1.1 200 OK\r\n"
-            b"Content-Type: text/plain\r\n"
-            b"Connection: close\r\n"
-            b"Content-Length: " + str(len(body)).encode() + b"\r\n"
-            b"\r\n" + body
+        body = b"VoiceForge TTS is starting up - please wait"
+        resp = (
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+            b"Connection: close\r\nContent-Length: "
+            + str(len(body)).encode()
+            + b"\r\n\r\n" + body
         )
-        while not self._stop_event.is_set():
+        while not self._stop.is_set():
             try:
-                conn, _ = self.server_socket.accept()
+                conn, _ = self.sock.accept()
                 try:
-                    conn.recv(1024)  # consume the request
-                    conn.sendall(response)
+                    conn.recv(1024)
+                    conn.sendall(resp)
                 finally:
                     conn.close()
             except socket.timeout:
@@ -59,121 +60,106 @@ class BootstrapServer(threading.Thread):
             except Exception:
                 break
         try:
-            self.server_socket.close()
+            self.sock.close()
         except Exception:
             pass
         logger.info("Bootstrap server stopped.")
 
     def stop(self):
-        self._stop_event.set()
+        self._stop.set()
 
 
 bootstrap = BootstrapServer(PORT)
 bootstrap.start()
-logger.info("Bootstrap server started on port %d — Render port scan will now succeed.", PORT)
-
+logger.info("Bootstrap server started — Render port scan will succeed.")
 
 # ---------------------------------------------------------------------------
-# Step 2: do all heavy imports now that the port is open
+# Step 2: heavy imports (after port is open)
 # ---------------------------------------------------------------------------
 
-logger.info("Importing torch, transformers, gradio (this takes ~60s on free CPU) …")
-
-import re
-import tempfile
-
+logger.info("Importing libraries …")
 import gradio as gr
 import numpy as np
 import scipy.io.wavfile
 import torch
 from transformers import AutoTokenizer, VitsModel
-
-logger.info("Heavy imports done.")
+logger.info("Imports done.")
 
 # ---------------------------------------------------------------------------
-# Step 3: load the model
+# Step 3: lazy model loader — loads on first request, not at startup
 # ---------------------------------------------------------------------------
 
 MODEL_ID = "facebook/mms-tts-ful"
-tokenizer = None
-model = None
-model_ready = False
-model_error = None
+_tokenizer = None
+_model = None
+_model_lock = threading.Lock()
 
 
-def load_model():
-    global tokenizer, model, model_ready, model_error
-    try:
-        logger.info("Loading model %s …", MODEL_ID)
-        tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
-        model = VitsModel.from_pretrained(MODEL_ID)
-        model.eval()
-        model_ready = True
-        logger.info("Model loaded successfully.")
-    except Exception as exc:
-        model_error = str(exc)
-        logger.error("Model load failed: %s", exc)
-
-
-model_thread = threading.Thread(target=load_model, daemon=True)
-model_thread.start()
-
+def get_model():
+    """Return (tokenizer, model), loading from HF Hub on the first call."""
+    global _tokenizer, _model
+    if _model is not None:
+        return _tokenizer, _model
+    with _model_lock:
+        if _model is not None:          # double-checked locking
+            return _tokenizer, _model
+        logger.info("First request — loading model %s …", MODEL_ID)
+        _tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
+        _model = VitsModel.from_pretrained(MODEL_ID)
+        _model.eval()
+        logger.info("Model loaded.")
+    return _tokenizer, _model
 
 # ---------------------------------------------------------------------------
-# Step 4: define the Gradio interface
+# Step 4: Gradio interface
 # ---------------------------------------------------------------------------
 
 def split_sentences(text: str, max_chars: int = 200) -> list:
     raw = re.split(r"(?<=[.?!])\s+", text.strip())
     chunks = []
-    for segment in raw:
-        segment = segment.strip()
-        if not segment:
+    for seg in raw:
+        seg = seg.strip()
+        if not seg:
             continue
-        while len(segment) > max_chars:
-            split_at = segment.rfind(" ", 0, max_chars)
-            if split_at == -1:
-                split_at = max_chars
-            chunks.append(segment[:split_at].strip())
-            segment = segment[split_at:].strip()
-        if segment:
-            chunks.append(segment)
-    return chunks if chunks else [text.strip()]
+        while len(seg) > max_chars:
+            at = seg.rfind(" ", 0, max_chars)
+            if at == -1:
+                at = max_chars
+            chunks.append(seg[:at].strip())
+            seg = seg[at:].strip()
+        if seg:
+            chunks.append(seg)
+    return chunks or [text.strip()]
 
 
 def synthesize(text: str) -> str:
-    if model_error:
-        raise gr.Error(f"Model failed to load: {model_error}")
-    if not model_ready:
-        raise gr.Error("Model is still loading — please wait a moment and try again.")
+    tokenizer, model = get_model()
 
-    logger.info("synthesize() called, len=%d", len(text))
     chunks = split_sentences(text)
+    logger.info("synthesize(): %d chunk(s)", len(chunks))
+
     audio_arrays = []
     sample_rate = 16000
 
-    for i, chunk in enumerate(chunks):
-        logger.info("Chunk %d/%d: %r", i + 1, len(chunks), chunk[:60])
+    for chunk in chunks:
         inputs = tokenizer(chunk, return_tensors="pt")
         with torch.no_grad():
-            output = model(**inputs)
-        waveform = output.waveform[0].cpu().numpy()
+            out = model(**inputs)
+        audio_arrays.append(out.waveform[0].cpu().numpy())
         sample_rate = model.config.sampling_rate
-        audio_arrays.append(waveform)
 
     silence = np.zeros(int(sample_rate * 0.1), dtype=np.float32)
     combined = audio_arrays[0]
     for arr in audio_arrays[1:]:
         combined = np.concatenate([combined, silence, arr])
 
-    max_val = np.max(np.abs(combined))
-    if max_val > 0:
-        combined = combined / max_val
+    mx = np.max(np.abs(combined))
+    if mx > 0:
+        combined = combined / mx
     pcm = (combined * 32767).astype(np.int16)
 
     tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
     scipy.io.wavfile.write(tmp.name, sample_rate, pcm)
-    logger.info("WAV written: %s (%d samples at %d Hz)", tmp.name, len(pcm), sample_rate)
     return tmp.name
 
 
@@ -184,18 +170,18 @@ iface = gr.Interface(
     title="Nigerian Fulfulde TTS (mms-tts-ful)",
     description=(
         "Synthesizes Fulfulde speech using facebook/mms-tts-ful. "
-        "On first start the model takes ~2 minutes to download. "
-        "If you see 'still loading', wait a moment and try again."
+        "The first request triggers a one-time model download (~150 MB) "
+        "and may take 2–3 minutes. Subsequent requests are fast."
     ),
     api_name="synthesize",
 )
 
 # ---------------------------------------------------------------------------
-# Step 5: stop the bootstrap server and hand the port to Gradio
+# Step 5: hand port to Gradio
 # ---------------------------------------------------------------------------
 
-logger.info("Stopping bootstrap server and launching Gradio on port %d …", PORT)
+logger.info("Stopping bootstrap server, launching Gradio on port %d …", PORT)
 bootstrap.stop()
-time.sleep(0.5)  # give the socket a moment to release
+time.sleep(0.5)
 
 iface.launch(server_name="0.0.0.0", server_port=PORT)
