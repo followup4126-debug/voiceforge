@@ -11,7 +11,11 @@
  * in callGradio3() and callGradio4().
  */
 
-import { HF_FULFULDE_SPACE_URL, HF_TOKEN } from '$env/static/private';
+import { HF_FULFULDE_SPACE_URL } from '$env/static/private';
+
+// HF_TOKEN is optional (only needed for private HF Spaces).
+// Read from process.env so the build does not fail when it is unset.
+const HF_TOKEN = process.env.HF_TOKEN ?? '';
 
 /** Gradio 3.x predict endpoint */
 const PREDICT_PATH = '/api/predict';
