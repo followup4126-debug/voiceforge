@@ -5,9 +5,9 @@ const GEMINI_API_KEY = () => process.env.GEMINI_API_KEY ?? '';
 const GROQ_API_KEY = () => process.env.GROQ_API_KEY ?? '';
 
 const GEMINI_URL =
-	'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent';
+	'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = 'llama-3.3-70b-versatile';
+const GROQ_MODEL = 'llama-3.1-8b-instant';
 
 /** Maximum chars per chunk sent to the LLM */
 const CHUNK_SIZE = 3000;
