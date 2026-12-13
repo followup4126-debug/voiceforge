@@ -539,12 +539,14 @@
 
 					<!-- Fulfulde column -->
 					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col animate-fade-in" style="animation-delay:200ms">
-						<div class="px-4 py-3 border-b border-slate-700">
+						<div class="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
 							<h2 class="text-sm font-semibold text-white">Nigerian Fulfulde (fuv)</h2>
-							<p class="text-xs text-slate-400 mt-1 flex items-start gap-1">
-								<span class="material-icons-outlined text-sm text-blue-400">info</span>
-								Uses native mms-tts-fuv model — your cloned voice is not used for Fulfulde.
-							</p>
+							<div class="relative group">
+								<span class="material-icons-outlined text-base text-slate-500 hover:text-blue-400 cursor-default transition-colors">info</span>
+								<div class="absolute right-0 top-6 z-50 w-56 hidden group-hover:block bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-300 shadow-xl">
+									Fulfulde uses a dedicated Nigerian speech model (mms-tts-ful). Your cloned voice is not used for this language.
+								</div>
+							</div>
 						</div>
 						<div class="p-4 flex-1 flex flex-col gap-3">
 							<textarea
