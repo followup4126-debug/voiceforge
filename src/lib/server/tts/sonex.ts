@@ -1,91 +1,105 @@
 /**
- * Sonex Labs TTS API wrapper.
+ * ElevenLabs TTS & Voice Cloning API wrapper.
  *
- * Base URL: https://api.sonex.ai
- * NOTE: If Sonex Labs changes their endpoint paths, update BASE_URL and
+ * Replaces the original Sonex Labs integration.
+ *
+ * Base URL: https://api.elevenlabs.io
+ * Docs: https://elevenlabs.io/docs/api-reference
+ *
+ * NOTE: If ElevenLabs changes their endpoint paths, update BASE_URL and
  * the path strings in cloneVoice() and generateSpeech() below.
- * Check https://docs.sonex.ai for the latest API reference.
+ *
+ * API key env var: SONEX_API_KEY (kept the same env var name so no
+ * Vercel config changes are needed — just update the value to your
+ * ElevenLabs API key from https://elevenlabs.io/app/settings/api-keys)
  */
 
-const SONEX_API_KEY = () => process.env.SONEX_API_KEY ?? '';
+const BASE_URL = 'https://api.elevenlabs.io';
 
-/** Base URL for the Sonex Labs API. Adjust if the endpoint changes. */
-const BASE_URL = 'https://api.sonex.ai';
+/** Read API key at request time (not module load time) */
+const apiKey = () => process.env.SONEX_API_KEY ?? '';
 
 /**
- * Clones a voice from an audio sample.
+ * Clones a voice from an audio sample using ElevenLabs Instant Voice Cloning.
  *
- * @param audioBuffer - Raw audio bytes (WAV or MP3, 10-15 seconds recommended)
- * @param voiceName - Display name for the cloned voice
- * @returns The Sonex voice_id string to use in subsequent TTS calls
+ * @param audioBuffer - Raw audio bytes (WAV or MP3, 10–15 seconds recommended)
+ * @param voiceName   - Display name for the cloned voice
+ * @returns The ElevenLabs voice_id string to use in subsequent TTS calls
  *
- * NOTE: The multipart field name `audio` and the response key `voice_id`
- * may need updating if Sonex changes their clone endpoint contract.
+ * Endpoint: POST /v1/voices/add
+ * Field name for audio files is `files` (not `audio` as in Sonex).
+ * Response key is `voice_id`.
  */
 export async function cloneVoice(audioBuffer: Buffer, voiceName: string): Promise<string> {
 	const form = new FormData();
-	// Ensure we have a plain ArrayBuffer for Blob compatibility in strict TypeScript
-	const arrayBuf = audioBuffer.buffer.slice(audioBuffer.byteOffset, audioBuffer.byteOffset + audioBuffer.byteLength) as ArrayBuffer;
+	const arrayBuf = audioBuffer.buffer.slice(
+		audioBuffer.byteOffset,
+		audioBuffer.byteOffset + audioBuffer.byteLength
+	) as ArrayBuffer;
 	const blob = new Blob([arrayBuf], { type: 'audio/wav' });
-	form.append('audio', blob, 'sample.wav');
-	form.append('name', voiceName);
 
-	const response = await fetch(`${BASE_URL}/v1/voices/clone`, {
+	// ElevenLabs uses `files` (plural) and `name` for IVC
+	form.append('files', blob, 'sample.wav');
+	form.append('name', voiceName);
+	form.append('remove_background_noise', 'false');
+
+	const response = await fetch(`${BASE_URL}/v1/voices/add`, {
 		method: 'POST',
 		headers: {
-			Authorization: `Bearer ${SONEX_API_KEY()}`
-			// Content-Type is set automatically by fetch when using FormData
+			'xi-api-key': apiKey()
+			// Content-Type set automatically by fetch for FormData
 		},
 		body: form
 	});
 
 	if (!response.ok) {
 		const errorText = await response.text();
-		throw new Error(`Sonex cloneVoice failed (${response.status}): ${errorText}`);
+		throw new Error(`ElevenLabs cloneVoice failed (${response.status}): ${errorText}`);
 	}
 
-	const data = (await response.json()) as { voice_id?: string; id?: string };
-	// NOTE: Adjust the key if Sonex returns a different field name
-	const voiceId = data.voice_id ?? data.id;
-	if (!voiceId) {
-		throw new Error('Sonex cloneVoice: no voice_id in response');
+	const data = (await response.json()) as { voice_id?: string };
+	if (!data.voice_id) {
+		throw new Error('ElevenLabs cloneVoice: no voice_id in response');
 	}
-	return voiceId;
+	return data.voice_id;
 }
 
 /**
- * Generates speech audio from text using a cloned voice.
+ * Generates speech audio from text using a cloned ElevenLabs voice.
  *
- * @param text - The text to synthesize
- * @param voiceId - Sonex voice_id from cloneVoice()
+ * @param text         - The text to synthesize
+ * @param voiceId      - ElevenLabs voice_id from cloneVoice()
  * @param languageCode - 'en' for English, 'ha' for Hausa
  * @returns MP3 audio as a Buffer
  *
- * NOTE: The request body keys (`text`, `voice_id`, `language`) and the
- * endpoint path `/v1/tts` may need updating if Sonex changes their API.
+ * Endpoint: POST /v1/text-to-speech/{voice_id}
+ * Uses eleven_multilingual_v2 model which supports both English and Hausa.
+ * Output format: mp3_44100_128 (default, works on free tier).
+ *
+ * NOTE: language_code is passed as ISO 639-1 ('en' or 'ha').
+ * If ElevenLabs adds stricter language enforcement, adjust model_id here.
  */
 export async function generateSpeech(
 	text: string,
 	voiceId: string,
 	languageCode: 'en' | 'ha'
 ): Promise<Buffer> {
-	const response = await fetch(`${BASE_URL}/v1/tts`, {
+	const response = await fetch(`${BASE_URL}/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
 		method: 'POST',
 		headers: {
-			Authorization: `Bearer ${SONEX_API_KEY()}`,
+			'xi-api-key': apiKey(),
 			'Content-Type': 'application/json'
 		},
 		body: JSON.stringify({
 			text,
-			voice_id: voiceId,
-			language: languageCode,
-			format: 'mp3'
+			model_id: 'eleven_multilingual_v2',
+			language_code: languageCode
 		})
 	});
 
 	if (!response.ok) {
 		const errorText = await response.text();
-		throw new Error(`Sonex generateSpeech failed (${response.status}): ${errorText}`);
+		throw new Error(`ElevenLabs generateSpeech failed (${response.status}): ${errorText}`);
 	}
 
 	const arrayBuffer = await response.arrayBuffer();
