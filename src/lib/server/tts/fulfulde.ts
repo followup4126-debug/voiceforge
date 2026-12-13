@@ -11,8 +11,8 @@
  * in callGradio3() and callGradio4().
  */
 
-const HF_FULFULDE_SPACE_URL = process.env.HF_FULFULDE_SPACE_URL ?? '';
-const HF_TOKEN = process.env.HF_TOKEN ?? '';
+const HF_FULFULDE_SPACE_URL = () => process.env.HF_FULFULDE_SPACE_URL ?? '';
+const HF_TOKEN = () => process.env.HF_TOKEN ?? '';
 
 /** Gradio 3.x predict endpoint */
 const PREDICT_PATH = '/api/predict';
@@ -32,8 +32,9 @@ function sleep(ms: number) {
 
 function buildHeaders(): Record<string, string> {
 	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-	if (HF_TOKEN) {
-		headers['Authorization'] = `Bearer ${HF_TOKEN}`;
+	const token = HF_TOKEN();
+	if (token) {
+		headers['Authorization'] = `Bearer ${token}`;
 	}
 	return headers;
 }
@@ -43,7 +44,7 @@ function buildHeaders(): Record<string, string> {
  * Returns the URL of the generated WAV file from the Space.
  */
 async function callGradio3(text: string): Promise<string> {
-	const url = `${HF_FULFULDE_SPACE_URL}${PREDICT_PATH}`;
+	const url = `${HF_FULFULDE_SPACE_URL()}${PREDICT_PATH}`;
 	const response = await fetch(url, {
 		method: 'POST',
 		headers: buildHeaders(),
@@ -73,7 +74,7 @@ async function callGradio3(text: string): Promise<string> {
  * Posts the input, then polls the event stream for the result URL.
  */
 async function callGradio4(text: string): Promise<string> {
-	const submitUrl = `${HF_FULFULDE_SPACE_URL}${CALL_PATH}`;
+	const submitUrl = `${HF_FULFULDE_SPACE_URL()}${CALL_PATH}`;
 	const submitResponse = await fetch(submitUrl, {
 		method: 'POST',
 		headers: buildHeaders(),
@@ -88,7 +89,7 @@ async function callGradio4(text: string): Promise<string> {
 	if (!event_id) throw new Error('Gradio 4.x: no event_id returned');
 
 	// Poll the event stream
-	const pollUrl = `${HF_FULFULDE_SPACE_URL}${CALL_PATH}/${event_id}`;
+	const pollUrl = `${HF_FULFULDE_SPACE_URL()}${CALL_PATH}/${event_id}`;
 	const pollResponse = await fetch(pollUrl, { headers: buildHeaders() });
 
 	if (!pollResponse.ok) {
@@ -109,7 +110,7 @@ async function callGradio4(text: string): Promise<string> {
 				if (typeof item === 'string') return item;
 				if (typeof item === 'object' && item.url) return item.url;
 				if (typeof item === 'object' && item.name) {
-					return `${HF_FULFULDE_SPACE_URL}/file=${item.name}`;
+					return `${HF_FULFULDE_SPACE_URL()}/file=${item.name}`;
 				}
 			} catch {
 				// Not a JSON data line, continue

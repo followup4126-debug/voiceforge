@@ -2,10 +2,10 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import type { Cookies } from '@sveltejs/kit';
 
-// Use process.env directly — $env/dynamic/* is unreliable on Vercel serverless
-const SUPABASE_URL = process.env.PUBLIC_SUPABASE_URL!;
-const SUPABASE_ANON_KEY = process.env.PUBLIC_SUPABASE_ANON_KEY!;
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+// Read env at call time, not module load time — Vercel serverless requires this
+const url = () => process.env.PUBLIC_SUPABASE_URL!;
+const anonKey = () => process.env.PUBLIC_SUPABASE_ANON_KEY!;
+const serviceKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 /**
  * Service-role Supabase client — bypasses RLS.
@@ -15,7 +15,7 @@ let _admin: ReturnType<typeof createClient> | null = null;
 
 export function getSupabaseAdmin() {
 	if (!_admin) {
-		_admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+		_admin = createClient(url(), serviceKey(), {
 			auth: { autoRefreshToken: false, persistSession: false }
 		});
 	}
@@ -32,7 +32,7 @@ export const supabaseAdmin = new Proxy({} as ReturnType<typeof createClient>, {
  * Per-request Supabase client that reads/writes auth cookies.
  */
 export function createSupabaseServerClient(cookies: Cookies) {
-	return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+	return createServerClient(url(), anonKey(), {
 		cookies: {
 			getAll() { return cookies.getAll(); },
 			setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {

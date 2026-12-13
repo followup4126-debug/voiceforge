@@ -1,8 +1,9 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { RequestEvent } from '@sveltejs/kit';
 
-const SUPABASE_URL = process.env.PUBLIC_SUPABASE_URL!;
-const SUPABASE_ANON_KEY = process.env.PUBLIC_SUPABASE_ANON_KEY!;
+// Read at request time, not module load time
+const supabaseUrl = () => process.env.PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = () => process.env.PUBLIC_SUPABASE_ANON_KEY!;
 
 export async function handle({ event, resolve }: {
 	event: RequestEvent;
@@ -11,7 +12,7 @@ export async function handle({ event, resolve }: {
 		transformPageChunk?: (input: { html: string; done: boolean }) => string | undefined
 	}) => Promise<Response>;
 }) {
-	event.locals.supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+	event.locals.supabase = createServerClient(supabaseUrl(), supabaseAnonKey(), {
 		cookies: {
 			getAll() {
 				return event.cookies.getAll();

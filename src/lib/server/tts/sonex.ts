@@ -7,7 +7,7 @@
  * Check https://docs.sonex.ai for the latest API reference.
  */
 
-const SONEX_API_KEY = process.env.SONEX_API_KEY ?? '';
+const SONEX_API_KEY = () => process.env.SONEX_API_KEY ?? '';
 
 /** Base URL for the Sonex Labs API. Adjust if the endpoint changes. */
 const BASE_URL = 'https://api.sonex.ai';
@@ -33,7 +33,7 @@ export async function cloneVoice(audioBuffer: Buffer, voiceName: string): Promis
 	const response = await fetch(`${BASE_URL}/v1/voices/clone`, {
 		method: 'POST',
 		headers: {
-			Authorization: `Bearer ${SONEX_API_KEY}`
+			Authorization: `Bearer ${SONEX_API_KEY()}`
 			// Content-Type is set automatically by fetch when using FormData
 		},
 		body: form
@@ -72,7 +72,7 @@ export async function generateSpeech(
 	const response = await fetch(`${BASE_URL}/v1/tts`, {
 		method: 'POST',
 		headers: {
-			Authorization: `Bearer ${SONEX_API_KEY}`,
+			Authorization: `Bearer ${SONEX_API_KEY()}`,
 			'Content-Type': 'application/json'
 		},
 		body: JSON.stringify({
