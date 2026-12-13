@@ -30,17 +30,23 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	let audioBuffer: Buffer;
 	let ext: 'mp3' | 'wav';
 
-	if (body.language === 'english' || body.language === 'hausa') {
-		if (!body.sonexVoiceId?.trim()) {
-			throw error(400, 'sonexVoiceId is required for English and Hausa voice generation');
+	try {
+		if (body.language === 'english' || body.language === 'hausa') {
+			if (!body.sonexVoiceId?.trim()) {
+				throw error(400, 'sonexVoiceId is required for English and Hausa voice generation');
+			}
+			const langCode = body.language === 'english' ? 'en' : 'ha';
+			audioBuffer = await generateSpeech(cleanText, body.sonexVoiceId, langCode);
+			ext = 'mp3';
+		} else {
+			// fulfulde
+			audioBuffer = await synthesizeFulfulde(cleanText);
+			ext = 'wav';
 		}
-		const langCode = body.language === 'english' ? 'en' : 'ha';
-		audioBuffer = await generateSpeech(cleanText, body.sonexVoiceId, langCode);
-		ext = 'mp3';
-	} else {
-		// fulfulde
-		audioBuffer = await synthesizeFulfulde(cleanText);
-		ext = 'wav';
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		console.error(`Voice generation failed for ${body.language}:`, msg);
+		throw error(502, msg);
 	}
 
 	// Upload to Supabase Storage

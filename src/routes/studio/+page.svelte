@@ -259,6 +259,21 @@
 
 	// ───────────────────────── Helpers ─────────────────────────
 	const script = $derived(studioStore.currentScript);
+
+	async function downloadAudio(url: string, filename: string) {
+		try {
+			const res = await fetch(url);
+			const blob = await res.blob();
+			const objectUrl = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = objectUrl;
+			a.download = filename;
+			a.click();
+			URL.revokeObjectURL(objectUrl);
+		} catch {
+			addToast('Download failed.', 'error');
+		}
+	}
 </script>
 
 <svelte:head>
@@ -496,11 +511,10 @@
 
 							{#if script.english_audio_url}
 								<audio controls src={script.english_audio_url} class="w-full h-10"></audio>
-								<a
-									href={script.english_audio_url}
-									download
-									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1"
-								><span class="material-icons-outlined text-sm align-middle">download</span> Download</a>
+								<button
+									onclick={() => downloadAudio(script.english_audio_url!, `english_voiceover.mp3`)}
+									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1 w-full"
+								><span class="material-icons-outlined text-sm align-middle">download</span> Download</button>
 							{/if}
 						</div>
 					</div>
@@ -528,11 +542,10 @@
 
 							{#if script.hausa_audio_url}
 								<audio controls src={script.hausa_audio_url} class="w-full h-10"></audio>
-								<a
-									href={script.hausa_audio_url}
-									download
-									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1"
-								><span class="material-icons-outlined text-sm align-middle">download</span> Download</a>
+								<button
+									onclick={() => downloadAudio(script.hausa_audio_url!, `hausa_voiceover.mp3`)}
+									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1 w-full"
+								><span class="material-icons-outlined text-sm align-middle">download</span> Download</button>
 							{/if}
 						</div>
 					</div>
@@ -566,11 +579,10 @@
 
 							{#if script.fulfulde_audio_url}
 								<audio controls src={script.fulfulde_audio_url} class="w-full h-10"></audio>
-								<a
-									href={script.fulfulde_audio_url}
-									download
-									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1"
-								><span class="material-icons-outlined text-sm align-middle">download</span> Download</a>
+								<button
+									onclick={() => downloadAudio(script.fulfulde_audio_url!, `fulfulde_voiceover.wav`)}
+									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1 w-full"
+								><span class="material-icons-outlined text-sm align-middle">download</span> Download</button>
 							{/if}
 						</div>
 					</div>
