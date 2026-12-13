@@ -1,19 +1,20 @@
 """
-Nigerian Fulfulde TTS Space using facebook/mms-tts-fuv.
+Nigerian Fulfulde TTS service using facebook/mms-tts-fuv.
 
-Deploy this folder to a Hugging Face Space (CPU is sufficient).
-The Space exposes a Gradio API that the VoiceForge backend calls via HTTP.
+Deploy the hf-space/ folder to Render.com (Python 3.11, free tier).
+The service exposes a Gradio API that the VoiceForge backend calls via HTTP.
 """
 
 import logging
+import os
 import re
 import tempfile
 
 import gradio as gr
 import numpy as np
 import scipy.io.wavfile
-from transformers import AutoTokenizer, VitsModel
 import torch
+from transformers import AutoTokenizer, VitsModel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -27,21 +28,19 @@ model.eval()
 logger.info("Model loaded successfully.")
 
 
-def split_sentences(text: str, max_chars: int = 200) -> list[str]:
+def split_sentences(text: str, max_chars: int = 200) -> list:
     """
     Split text on sentence-ending punctuation, then further chunk any
     segments that exceed max_chars so the VITS model never sees an
     input that is too long.
     """
-    # Split on . ? ! keeping the delimiter
     raw = re.split(r"(?<=[.?!])\s+", text.strip())
-    chunks: list[str] = []
+    chunks = []
     for segment in raw:
         segment = segment.strip()
         if not segment:
             continue
         while len(segment) > max_chars:
-            # Hard-split at the last space before max_chars
             split_at = segment.rfind(" ", 0, max_chars)
             if split_at == -1:
                 split_at = max_chars
@@ -57,8 +56,7 @@ def synthesize(text: str) -> str:
     Synthesize Fulfulde speech from text using facebook/mms-tts-fuv.
 
     Splits long inputs into sentence chunks, synthesizes each chunk,
-    and concatenates the resulting audio arrays before writing to a
-    temporary WAV file.
+    and concatenates the audio arrays before writing to a temporary WAV file.
 
     Returns the path to the temporary WAV file.
     """
@@ -67,21 +65,19 @@ def synthesize(text: str) -> str:
     chunks = split_sentences(text)
     logger.info("Processing %d chunk(s).", len(chunks))
 
-    audio_arrays: list[np.ndarray] = []
-    sample_rate: int = 16000  # default; will be overwritten from model output
+    audio_arrays = []
+    sample_rate = 16000  # overwritten from model config below
 
     for i, chunk in enumerate(chunks):
         logger.info("Chunk %d/%d: %r", i + 1, len(chunks), chunk[:60])
         inputs = tokenizer(chunk, return_tensors="pt")
         with torch.no_grad():
             output = model(**inputs)
-        # output.waveform shape: (1, num_samples)
         waveform = output.waveform[0].cpu().numpy()
-        # MMS-TTS models embed the sample rate in config.sampling_rate
         sample_rate = model.config.sampling_rate
         audio_arrays.append(waveform)
 
-    # Concatenate all chunks with a short 0.1s silence gap between them
+    # Concatenate chunks with a short 0.1s silence gap
     silence = np.zeros(int(sample_rate * 0.1), dtype=np.float32)
     combined = audio_arrays[0]
     for arr in audio_arrays[1:]:
@@ -99,6 +95,7 @@ def synthesize(text: str) -> str:
     return tmp.name
 
 
+# Gradio 5.x: gr.Audio(type="filepath") still works; api_name wires up /call/synthesize
 iface = gr.Interface(
     fn=synthesize,
     inputs=gr.Textbox(label="Text", placeholder="Enter Fulfulde text here…", lines=5),
@@ -112,8 +109,6 @@ iface = gr.Interface(
 )
 
 if __name__ == "__main__":
-    import os
-    # Render.com injects PORT; HF Spaces injects its own port automatically.
-    # Binding to 0.0.0.0 is required on both platforms.
+    # Render injects PORT; bind to 0.0.0.0 so the port is externally reachable.
     port = int(os.environ.get("PORT", 7860))
     iface.launch(server_name="0.0.0.0", server_port=port)
