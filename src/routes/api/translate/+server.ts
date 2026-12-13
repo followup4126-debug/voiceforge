@@ -114,17 +114,20 @@ async function callGroq(text: string): Promise<TranslationResult> {
 async function translateChunk(
 	text: string
 ): Promise<{ result: TranslationResult; provider: 'gemini' | 'groq' }> {
+	let geminiError = '';
 	try {
 		const result = await callGemini(text);
 		return { result, provider: 'gemini' };
 	} catch (err) {
-		const msg = err instanceof Error ? err.message : String(err);
-		if (msg.startsWith('gemini_')) {
-			// Rate-limited or server error — fall back to Groq
-			const result = await callGroq(text);
-			return { result, provider: 'groq' };
-		}
-		throw err;
+		geminiError = err instanceof Error ? err.message : String(err);
+		console.error('Gemini failed, trying Groq fallback:', geminiError);
+	}
+	try {
+		const result = await callGroq(text);
+		return { result, provider: 'groq' };
+	} catch (err) {
+		const groqError = err instanceof Error ? err.message : String(err);
+		throw new Error(`Both providers failed. Gemini: ${geminiError} | Groq: ${groqError}`);
 	}
 }
 
@@ -144,11 +147,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const fulfuldeParts: string[] = [];
 	let provider: 'gemini' | 'groq' = 'gemini';
 
-	for (const chunk of chunks) {
-		const { result, provider: p } = await translateChunk(chunk);
-		hausaParts.push(result.hausa);
-		fulfuldeParts.push(result.fulfulde);
-		if (p === 'groq') provider = 'groq';
+	try {
+		for (const chunk of chunks) {
+			const { result, provider: p } = await translateChunk(chunk);
+			hausaParts.push(result.hausa);
+			fulfuldeParts.push(result.fulfulde);
+			if (p === 'groq') provider = 'groq';
+		}
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
+		console.error('Translation failed:', msg);
+		throw error(500, msg);
 	}
 
 	return json({
