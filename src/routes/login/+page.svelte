@@ -62,7 +62,7 @@
 </svelte:head>
 
 <div class="min-h-screen bg-slate-900 flex items-center justify-center px-4">
-	<div class="w-full max-w-md">
+	<div class="w-full max-w-md animate-fade-in">
 		<!-- Logo / Title -->
 		<div class="text-center mb-8">
 			<h1 class="text-3xl font-bold text-white">VoiceForge</h1>

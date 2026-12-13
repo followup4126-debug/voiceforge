@@ -294,10 +294,17 @@
 	</header>
 
 	<div class="flex flex-1 overflow-hidden">
+		{#if studioStore.sidebarOpen}
+		  <div
+		    class="fixed inset-0 bg-black/50 z-20 lg:hidden"
+		    role="presentation"
+		    onclick={() => studioStore.sidebarOpen = false}
+		  ></div>
+		{/if}
 		<!-- Sidebar -->
 		<aside
 			class="bg-slate-800 border-r border-slate-700 w-64 flex flex-col shrink-0 overflow-y-auto
-				{studioStore.sidebarOpen ? 'flex' : 'hidden'} lg:flex"
+				{studioStore.sidebarOpen ? 'fixed inset-y-0 left-0 z-30 flex' : 'hidden'} lg:relative lg:inset-auto lg:z-auto lg:flex"
 		>
 			<!-- Scripts section -->
 			<div class="p-3 border-b border-slate-700">
@@ -305,7 +312,7 @@
 					onclick={createNewScript}
 					class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-2"
 				>
-					<span>+</span> New Script
+					<span class="material-icons-outlined text-base">add</span> New Script
 				</button>
 			</div>
 
@@ -367,18 +374,18 @@
 								onclick={startRecording}
 								class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1"
 							>
-								🎙 Record
+							<span class="material-icons-outlined text-sm">mic</span> Record
 							</button>
 						{:else}
 							<button
 								onclick={stopRecording}
-								class="flex-1 bg-red-700 hover:bg-red-600 text-white text-xs py-1.5 rounded-lg transition-colors animate-pulse"
+								class="flex-1 bg-red-700 hover:bg-red-600 text-white text-xs py-1.5 rounded-lg transition-colors animate-pulse animate-pulse-ring flex items-center justify-center gap-1"
 							>
-								⏹ Stop ({recordingSeconds}s)
+								<span class="material-icons-outlined text-sm">stop_circle</span> Stop ({recordingSeconds}s)
 							</button>
 						{/if}
 						<label class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer">
-							📁 Upload
+							<span class="material-icons-outlined text-sm">upload_file</span> Upload
 							<input
 								type="file"
 								accept=".wav,.mp3"
@@ -392,14 +399,15 @@
 					</div>
 
 					{#if voiceFile}
-						<p class="text-xs text-green-400 truncate">✓ {voiceFile.name}</p>
+						<p class="text-xs text-green-400 truncate flex items-center gap-1"><span class="material-icons-outlined text-sm">check_circle</span> {voiceFile.name}</p>
 					{/if}
 
 					<button
 						onclick={cloneVoice}
 						disabled={isCloning || !voiceFile}
-						class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm py-1.5 rounded-lg transition-colors"
+						class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1 transition-all duration-200 active:scale-95"
 					>
+						{#if !isCloning}<span class="material-icons-outlined text-sm">content_cut</span>{/if}
 						{isCloning ? 'Cloning…' : 'Clone Voice'}
 					</button>
 				</div>
@@ -432,7 +440,7 @@
 					<button
 						onclick={translateScript}
 						disabled={studioStore.isTranslating}
-						class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
+						class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-4 py-2 rounded-lg transition-colors transition-all duration-200 active:scale-95 flex items-center gap-2"
 					>
 						{#if studioStore.isTranslating}
 							<svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -441,16 +449,17 @@
 							</svg>
 							Translating…
 						{:else}
-							🌍 Translate Script
+							<span class="material-icons-outlined text-sm">translate</span> Translate Script
 						{/if}
 					</button>
 
 					<button
 						onclick={generateAll}
 						disabled={studioStore.isGenerating !== null}
-						class="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-4 py-2 rounded-lg transition-colors"
+						class="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-2 transition-all duration-200 active:scale-95"
 					>
-						{studioStore.isGenerating === 'all' ? 'Generating…' : '🔊 Generate All 3 Voices'}
+						{#if studioStore.isGenerating !== 'all'}<span class="material-icons-outlined text-sm">graphic_eq</span>{/if}
+						{studioStore.isGenerating === 'all' ? 'Generating…' : 'Generate All 3 Voices'}
 					</button>
 
 					{#if studioStore.lastProvider}
@@ -465,7 +474,7 @@
 				<!-- 3-column studio -->
 				<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
 					<!-- English column -->
-					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col">
+					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col animate-fade-in" style="animation-delay:0ms">
 						<div class="px-4 py-3 border-b border-slate-700">
 							<h2 class="text-sm font-semibold text-white">English (Original)</h2>
 						</div>
@@ -474,15 +483,15 @@
 								bind:value={studioStore.currentScript!.english_text}
 								oninput={scheduleSave}
 								placeholder="Paste or type your English script here…"
-								class="flex-1 min-h-64 w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+								class="flex-1 min-h-48 lg:min-h-64 w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
 							></textarea>
 
 							<button
 								onclick={() => generateVoice('english')}
 								disabled={studioStore.isGenerating !== null}
-								class="w-full bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm py-2 rounded-lg transition-colors"
+								class="w-full bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm py-2 rounded-lg transition-colors flex items-center justify-center gap-2 transition-all duration-200 active:scale-95"
 							>
-								{studioStore.isGenerating === 'english' ? 'Generating…' : '🔊 Generate English Voice'}
+								{#if studioStore.isGenerating !== 'english'}<span class="material-icons-outlined text-sm">record_voice_over</span>{/if}{studioStore.isGenerating === 'english' ? 'Generating…' : 'Generate English Voice'}
 							</button>
 
 							{#if script.english_audio_url}
@@ -490,14 +499,14 @@
 								<a
 									href={script.english_audio_url}
 									download
-									class="text-center text-xs text-indigo-400 hover:text-indigo-300"
-								>⬇ Download</a>
+									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1"
+								><span class="material-icons-outlined text-sm align-middle">download</span> Download</a>
 							{/if}
 						</div>
 					</div>
 
 					<!-- Hausa column -->
-					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col">
+					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col animate-fade-in" style="animation-delay:100ms">
 						<div class="px-4 py-3 border-b border-slate-700">
 							<h2 class="text-sm font-semibold text-white">Hausa</h2>
 						</div>
@@ -506,15 +515,15 @@
 								bind:value={studioStore.currentScript!.hausa_text}
 								oninput={scheduleSave}
 								placeholder="Hausa translation will appear here…"
-								class="flex-1 min-h-64 w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+								class="flex-1 min-h-48 lg:min-h-64 w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
 							></textarea>
 
 							<button
 								onclick={() => generateVoice('hausa')}
 								disabled={studioStore.isGenerating !== null}
-								class="w-full bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm py-2 rounded-lg transition-colors"
+								class="w-full bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm py-2 rounded-lg transition-colors flex items-center justify-center gap-2 transition-all duration-200 active:scale-95"
 							>
-								{studioStore.isGenerating === 'hausa' ? 'Generating…' : '🔊 Generate Hausa Voice'}
+								{#if studioStore.isGenerating !== 'hausa'}<span class="material-icons-outlined text-sm">record_voice_over</span>{/if}{studioStore.isGenerating === 'hausa' ? 'Generating…' : 'Generate Hausa Voice'}
 							</button>
 
 							{#if script.hausa_audio_url}
@@ -522,18 +531,18 @@
 								<a
 									href={script.hausa_audio_url}
 									download
-									class="text-center text-xs text-indigo-400 hover:text-indigo-300"
-								>⬇ Download</a>
+									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1"
+								><span class="material-icons-outlined text-sm align-middle">download</span> Download</a>
 							{/if}
 						</div>
 					</div>
 
 					<!-- Fulfulde column -->
-					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col">
+					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col animate-fade-in" style="animation-delay:200ms">
 						<div class="px-4 py-3 border-b border-slate-700">
 							<h2 class="text-sm font-semibold text-white">Nigerian Fulfulde (fuv)</h2>
 							<p class="text-xs text-slate-400 mt-1 flex items-start gap-1">
-								<span class="text-blue-400">ℹ</span>
+								<span class="material-icons-outlined text-sm text-blue-400">info</span>
 								Uses native mms-tts-fuv model — your cloned voice is not used for Fulfulde.
 							</p>
 						</div>
@@ -542,15 +551,15 @@
 								bind:value={studioStore.currentScript!.fulfulde_text}
 								oninput={scheduleSave}
 								placeholder="Fulfulde translation will appear here…"
-								class="flex-1 min-h-64 w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+								class="flex-1 min-h-48 lg:min-h-64 w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
 							></textarea>
 
 							<button
 								onclick={() => generateVoice('fulfulde')}
 								disabled={studioStore.isGenerating !== null}
-								class="w-full bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm py-2 rounded-lg transition-colors"
+								class="w-full bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm py-2 rounded-lg transition-colors flex items-center justify-center gap-2 transition-all duration-200 active:scale-95"
 							>
-								{studioStore.isGenerating === 'fulfulde' ? 'Generating…' : '🔊 Generate Fulfulde Voice'}
+								{#if studioStore.isGenerating !== 'fulfulde'}<span class="material-icons-outlined text-sm">record_voice_over</span>{/if}{studioStore.isGenerating === 'fulfulde' ? 'Generating…' : 'Generate Fulfulde Voice'}
 							</button>
 
 							{#if script.fulfulde_audio_url}
@@ -558,8 +567,8 @@
 								<a
 									href={script.fulfulde_audio_url}
 									download
-									class="text-center text-xs text-indigo-400 hover:text-indigo-300"
-								>⬇ Download</a>
+									class="text-center text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1"
+								><span class="material-icons-outlined text-sm align-middle">download</span> Download</a>
 							{/if}
 						</div>
 					</div>
