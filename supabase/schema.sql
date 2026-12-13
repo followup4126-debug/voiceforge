@@ -157,3 +157,15 @@ create policy "voiceovers: public read"
   on storage.objects for select
   to anon
   using (bucket_id = 'voiceovers');
+
+-- ─────────────────────────────────────────
+-- Base Table Grants
+-- ─────────────────────────────────────────
+-- Required alongside RLS policies — Supabase revokes default privileges
+-- on new projects. Without these, authenticated users get 403 even with
+-- valid RLS policies in place.
+
+grant usage on schema public to authenticated;
+grant usage on schema public to anon;
+grant select, insert, update, delete on public.scripts to authenticated;
+grant select, insert, update, delete on public.user_voices to authenticated;
