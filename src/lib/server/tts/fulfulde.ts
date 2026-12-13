@@ -1,5 +1,6 @@
 /**
- * Fulfulde TTS via a self-hosted Hugging Face Space running facebook/mms-tts-fuv.
+ * Fulfulde TTS via a self-hosted service running facebook/mms-tts-ful
+ * (ISO 639-3 "ful" = Fulah/Fulfulde — public model, no HF token required).
  *
  * The Space exposes a Gradio interface. This module supports both:
  *   - Gradio 3.x: POST /api/predict with { data: [text], fn_index: 0 }

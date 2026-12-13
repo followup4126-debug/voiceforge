@@ -1,8 +1,9 @@
 """
-Nigerian Fulfulde TTS service using facebook/mms-tts-fuv.
+Nigerian Fulfulde TTS service using facebook/mms-tts-ful (ISO 639-3 "ful" = Fulah/Fulfulde).
 
 Deploy the hf-space/ folder to Render.com (Python 3.11, free tier).
 The service exposes a Gradio API that the VoiceForge backend calls via HTTP.
+Model is public — no HF token required.
 """
 
 import logging
@@ -19,15 +20,11 @@ from transformers import AutoTokenizer, VitsModel
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
-MODEL_ID = "facebook/mms-tts-fuv"
-
-# HF_TOKEN is required to download gated Meta models.
-# Set it as an environment variable on Render (or any host).
-HF_TOKEN = os.environ.get("HF_TOKEN") or None
+MODEL_ID = "facebook/mms-tts-ful"  # ISO 639-3 "ful" = Fulah/Fulfulde; public, no token needed
 
 logger.info("Loading model and tokenizer from %s …", MODEL_ID)
-tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, token=HF_TOKEN)
-model = VitsModel.from_pretrained(MODEL_ID, token=HF_TOKEN)
+tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
+model = VitsModel.from_pretrained(MODEL_ID)
 model.eval()
 logger.info("Model loaded successfully.")
 
