@@ -7,7 +7,7 @@ const GROQ_API_KEY = () => process.env.GROQ_API_KEY ?? '';
 const GEMINI_URL =
 	'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = 'llama-3.1-8b-instant';
+const GROQ_MODEL = 'openai/gpt-oss-20b';
 
 /** Maximum chars per chunk sent to the LLM */
 const CHUNK_SIZE = 3000;
@@ -61,29 +61,35 @@ interface TranslationResult {
 }
 
 async function callGemini(text: string): Promise<TranslationResult> {
-	const response = await fetch(`${GEMINI_URL}?key=${GEMINI_API_KEY()}`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			contents: [{ parts: [{ text: buildPrompt(text) }] }],
-			generationConfig: {
-				responseMimeType: 'application/json'
-			}
-		})
-	});
+	// Retry once on 503 (temporary unavailability)
+	for (let attempt = 1; attempt <= 2; attempt++) {
+		const response = await fetch(`${GEMINI_URL}?key=${GEMINI_API_KEY()}`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				contents: [{ parts: [{ text: buildPrompt(text) }] }],
+				generationConfig: { responseMimeType: 'application/json' }
+			})
+		});
 
-	if (response.status === 429 || response.status >= 500) {
-		throw new Error(`gemini_${response.status}`);
-	}
-	if (!response.ok) {
-		throw new Error(`Gemini error ${response.status}: ${await response.text()}`);
-	}
+		if (response.status === 503 && attempt === 1) {
+			await new Promise(r => setTimeout(r, 2000));
+			continue;
+		}
+		if (response.status === 429 || response.status >= 500) {
+			throw new Error(`gemini_${response.status}`);
+		}
+		if (!response.ok) {
+			throw new Error(`Gemini error ${response.status}: ${await response.text()}`);
+		}
 
-	const data = (await response.json()) as {
-		candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-	};
-	const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-	return JSON.parse(raw) as TranslationResult;
+		const data = (await response.json()) as {
+			candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+		};
+		const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+		return JSON.parse(raw) as TranslationResult;
+	}
+	throw new Error('gemini_503');
 }
 
 async function callGroq(text: string): Promise<TranslationResult> {
