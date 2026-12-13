@@ -11,11 +11,9 @@
  * in callGradio3() and callGradio4().
  */
 
-import { HF_FULFULDE_SPACE_URL } from '$env/static/private';
+import { env } from '$env/dynamic/private';
 
-// HF_TOKEN is optional (only needed for private HF Spaces).
-// Read from process.env so the build does not fail when it is unset.
-const HF_TOKEN = process.env.HF_TOKEN ?? '';
+const HF_TOKEN = env.HF_TOKEN ?? '';
 
 /** Gradio 3.x predict endpoint */
 const PREDICT_PATH = '/api/predict';
@@ -46,7 +44,7 @@ function buildHeaders(): Record<string, string> {
  * Returns the URL of the generated WAV file from the Space.
  */
 async function callGradio3(text: string): Promise<string> {
-	const url = `${HF_FULFULDE_SPACE_URL}${PREDICT_PATH}`;
+	const url = `${env.HF_FULFULDE_SPACE_URL}${PREDICT_PATH}`;
 	const response = await fetch(url, {
 		method: 'POST',
 		headers: buildHeaders(),
@@ -66,7 +64,7 @@ async function callGradio3(text: string): Promise<string> {
 	if (typeof item === 'string') return item;
 	if (typeof item === 'object' && item.url) return item.url;
 	if (typeof item === 'object' && item.name) {
-		return `${HF_FULFULDE_SPACE_URL}/file=${item.name}`;
+		return `${env.HF_FULFULDE_SPACE_URL}/file=${item.name}`;
 	}
 	throw new Error('Gradio predict: cannot extract audio URL from response');
 }
@@ -76,7 +74,7 @@ async function callGradio3(text: string): Promise<string> {
  * Posts the input, then polls the event stream for the result URL.
  */
 async function callGradio4(text: string): Promise<string> {
-	const submitUrl = `${HF_FULFULDE_SPACE_URL}${CALL_PATH}`;
+	const submitUrl = `${env.HF_FULFULDE_SPACE_URL}${CALL_PATH}`;
 	const submitResponse = await fetch(submitUrl, {
 		method: 'POST',
 		headers: buildHeaders(),
@@ -91,7 +89,7 @@ async function callGradio4(text: string): Promise<string> {
 	if (!event_id) throw new Error('Gradio 4.x: no event_id returned');
 
 	// Poll the event stream
-	const pollUrl = `${HF_FULFULDE_SPACE_URL}${CALL_PATH}/${event_id}`;
+	const pollUrl = `${env.HF_FULFULDE_SPACE_URL}${CALL_PATH}/${event_id}`;
 	const pollResponse = await fetch(pollUrl, { headers: buildHeaders() });
 
 	if (!pollResponse.ok) {
@@ -112,7 +110,7 @@ async function callGradio4(text: string): Promise<string> {
 				if (typeof item === 'string') return item;
 				if (typeof item === 'object' && item.url) return item.url;
 				if (typeof item === 'object' && item.name) {
-					return `${HF_FULFULDE_SPACE_URL}/file=${item.name}`;
+					return `${env.HF_FULFULDE_SPACE_URL}/file=${item.name}`;
 				}
 			} catch {
 				// Not a JSON data line, continue
