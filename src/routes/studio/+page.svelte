@@ -26,6 +26,12 @@
 
 	function scheduleSave() {
 		if (saveTimer) clearTimeout(saveTimer);
+		// Sync title to sidebar list immediately so it reflects live
+		const s = studioStore.currentScript;
+		if (s) {
+			const idx = studioStore.scripts.findIndex((x) => x.id === s.id);
+			if (idx !== -1) studioStore.scripts[idx].title = s.title;
+		}
 		saveTimer = setTimeout(() => saveCurrentScript(), 1000);
 	}
 
@@ -72,6 +78,39 @@
 			studioStore.currentScript = studioStore.scripts[0] ?? null;
 		}
 		addToast('Script deleted.', 'info');
+	}
+
+	// ───────────────────────── Duplicate script ─────────────────────────
+	async function duplicateScript(source: Script) {
+		// Step 1: create a blank script
+		const createRes = await fetch('/api/scripts', { method: 'POST' });
+		if (!createRes.ok) {
+			addToast('Failed to duplicate script.', 'error');
+			return;
+		}
+		const newScript = (await createRes.json()) as Script;
+
+		// Step 2: patch it with the source content
+		const patchRes = await fetch(`/api/scripts/${newScript.id}`, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				title: `Copy of ${source.title || 'Untitled Script'}`,
+				english_text: source.english_text,
+				hausa_text: source.hausa_text,
+				fulfulde_text: source.fulfulde_text
+			})
+		});
+		if (!patchRes.ok) {
+			addToast('Failed to copy script content.', 'error');
+			return;
+		}
+		const patchedScript = (await patchRes.json()) as Script;
+
+		// Step 3 & 4: add to top of list and select
+		studioStore.scripts.unshift(patchedScript);
+		studioStore.currentScript = patchedScript;
+		addToast('Script duplicated.', 'success');
 	}
 
 	// ───────────────────────── Translate ─────────────────────────
@@ -251,6 +290,24 @@
 		}
 	}
 
+	// ───────────────────────── Voice sample preview ─────────────────────────
+	let voiceSampleUrl: string | null = $state(null);
+
+	$effect(() => {
+		const voice = studioStore.activeVoice;
+		if (!voice?.sample_storage_path) {
+			voiceSampleUrl = null;
+			return;
+		}
+		const storagePath = voice.sample_storage_path;
+		supabase.storage
+			.from('voice-samples')
+			.createSignedUrl(storagePath, 3600)
+			.then(({ data }) => {
+				voiceSampleUrl = data?.signedUrl ?? null;
+			});
+	});
+
 	// ───────────────────────── Sign out ─────────────────────────
 	async function signOut() {
 		await supabase.auth.signOut();
@@ -344,6 +401,13 @@
 							{s.title || 'Untitled Script'}
 						</button>
 						<button
+							onclick={() => duplicateScript(s)}
+							class="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-indigo-400 transition-opacity shrink-0"
+							aria-label="Duplicate script"
+						>
+							<span class="material-icons-outlined" style="font-size:1rem;">content_copy</span>
+						</button>
+						<button
 							onclick={() => deleteScript(s.id)}
 							class="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-opacity shrink-0"
 							aria-label="Delete script"
@@ -372,6 +436,13 @@
 							<option value={v.id}>{v.name}</option>
 						{/each}
 					</select>
+
+					{#if voiceSampleUrl}
+						<div class="bg-slate-900 rounded-lg p-2 space-y-1">
+							<p class="text-xs text-slate-400">Your voice sample:</p>
+							<audio controls src={voiceSampleUrl} class="w-full h-8"></audio>
+						</div>
+					{/if}
 				{/if}
 
 				<!-- Record or upload -->
