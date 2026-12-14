@@ -314,6 +314,25 @@
 		goto('/login');
 	}
 
+	// ───────────────────────── Copy to clipboard ─────────────────────────
+	let copiedColumn = $state<string | null>(null);
+
+	async function copyToClipboard(text: string, language: 'english' | 'hausa' | 'fulfulde') {
+		if (!text?.trim()) {
+			addToast('Nothing to copy.', 'info');
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(text);
+			copiedColumn = language;
+			setTimeout(() => {
+				copiedColumn = null;
+			}, 2000);
+		} catch {
+			addToast('Copy failed.', 'error');
+		}
+	}
+
 	// ───────────────────────── Helpers ─────────────────────────
 	const script = $derived(studioStore.currentScript);
 
@@ -561,8 +580,15 @@
 				<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
 					<!-- English column -->
 					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col animate-fade-in" style="animation-delay:0ms">
-						<div class="px-4 py-3 border-b border-slate-700">
+						<div class="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
 							<h2 class="text-sm font-semibold text-white">English (Original)</h2>
+							<button
+								onclick={() => copyToClipboard(studioStore.currentScript!.english_text ?? '', 'english')}
+								class="text-slate-500 hover:text-slate-300 transition-colors"
+								aria-label="Copy English text"
+							>
+								<span class="material-icons-outlined text-base">{copiedColumn === 'english' ? 'check' : 'content_copy'}</span>
+							</button>
 						</div>
 						<div class="p-4 flex-1 flex flex-col gap-3">
 							<textarea
@@ -592,8 +618,15 @@
 
 					<!-- Hausa column -->
 					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col animate-fade-in" style="animation-delay:100ms">
-						<div class="px-4 py-3 border-b border-slate-700">
+						<div class="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
 							<h2 class="text-sm font-semibold text-white">Hausa</h2>
+							<button
+								onclick={() => copyToClipboard(studioStore.currentScript!.hausa_text ?? '', 'hausa')}
+								class="text-slate-500 hover:text-slate-300 transition-colors"
+								aria-label="Copy Hausa text"
+							>
+								<span class="material-icons-outlined text-base">{copiedColumn === 'hausa' ? 'check' : 'content_copy'}</span>
+							</button>
 						</div>
 						<div class="p-4 flex-1 flex flex-col gap-3">
 							<textarea
@@ -625,10 +658,19 @@
 					<div class="bg-slate-800 rounded-xl border border-slate-700 flex flex-col animate-fade-in" style="animation-delay:200ms">
 						<div class="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
 							<h2 class="text-sm font-semibold text-white">Nigerian Fulfulde (fuv)</h2>
-							<div class="relative group">
-								<span class="material-icons-outlined text-base text-slate-500 hover:text-blue-400 cursor-default transition-colors">info</span>
-								<div class="absolute right-0 top-6 z-50 w-56 hidden group-hover:block bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-300 shadow-xl">
-									Fulfulde uses a dedicated Nigerian speech model (mms-tts-ful). Your cloned voice is not used for this language.
+							<div class="flex items-center gap-2">
+								<button
+									onclick={() => copyToClipboard(studioStore.currentScript!.fulfulde_text ?? '', 'fulfulde')}
+									class="text-slate-500 hover:text-slate-300 transition-colors"
+									aria-label="Copy Fulfulde text"
+								>
+									<span class="material-icons-outlined text-base">{copiedColumn === 'fulfulde' ? 'check' : 'content_copy'}</span>
+								</button>
+								<div class="relative group">
+									<span class="material-icons-outlined text-base text-slate-500 hover:text-blue-400 cursor-default transition-colors">info</span>
+									<div class="absolute right-0 top-6 z-50 w-56 hidden group-hover:block bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-300 shadow-xl">
+										Fulfulde uses a dedicated Nigerian speech model (mms-tts-ful). Your cloned voice is not used for this language.
+									</div>
 								</div>
 							</div>
 						</div>
